@@ -19,7 +19,7 @@ class CooldownCardTest {
             if (compose.onAllNodes(hasText("同意并进入")).fetchSemanticsNodes().isNotEmpty()) {
                 compose.onNodeWithText("同意并进入").performClick()
             }
-            compose.onNodeWithText("冷却设置").performScrollTo().performClick()
+            compose.onNodeWithText("倒计时设置").performScrollTo().performClick()
             val field = compose.onNode(hasSetTextAction() and hasText("提前（秒）"))
             field.performTextReplacement("60")
             compose.onNodeWithText("完成").assertIsNotEnabled()

@@ -40,7 +40,7 @@ internal class CooldownDial @JvmOverloads constructor(
         label = (state?.seconds ?: settings.seconds).toString()
         pulse = settings.flash && state != null && state.seconds <= 3
         alpha = settings.opacity / 100f
-        contentDescription = if (state == null) "技能冷却，待命 $label 秒" else "技能冷却，剩余 $label 秒"
+        contentDescription = if (state == null) "倒计时，待命 $label 秒" else "倒计时，剩余 $label 秒"
         invalidate()
     }
 

@@ -33,7 +33,7 @@ data class CooldownSettings(
     }
 }
 
-/** 同一条配置原子保存，避免调短冷却时间时留下无效的提前量。 */
+/** 同一条配置原子保存，避免调短倒计时时长时留下无效的提前量。 */
 class CooldownStore(saved: String?, private val persist: (String) -> Unit) {
     private val current = MutableStateFlow(saved?.let {
         runCatching { Json.decodeFromString<CooldownSettings>(it) }.getOrNull()?.takeIf { it.valid }

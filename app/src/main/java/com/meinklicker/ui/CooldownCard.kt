@@ -30,13 +30,13 @@ internal fun CooldownCard(container: AppContainer) {
     Card(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("技能冷却提醒", style = MaterialTheme.typography.titleMedium)
+                Text("倒计时提醒", style = MaterialTheme.typography.titleMedium)
                 val early = if (options.advance == 0) "无提前提醒" else "提前 ${options.advance} 秒"
                 Text("${options.seconds} 秒 · $early", style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(onClick = { editing = true }) { Text("冷却设置") }
+            TextButton(onClick = { editing = true }) { Text("倒计时设置") }
             Switch(options.enabled, { value -> store.update { it.copy(enabled = value) } },
-                Modifier.semantics { contentDescription = "显示冷却按钮" })
+                Modifier.semantics { contentDescription = "显示倒计时按钮" })
         }
     }
     if (!editing) return
@@ -52,15 +52,15 @@ internal fun CooldownCard(container: AppContainer) {
     val valid = options.withTimes(duration, early) != null
     AlertDialog(
         onDismissRequest = { editing = false },
-        title = { Text("技能冷却提醒") },
+        title = { Text("倒计时提醒") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val badDuration = duration.toIntOrNull()?.let { it !in 1..600 } ?: true
-                    SecondsField("冷却（秒）", duration, badDuration) { duration = it; saveTimes() }
+                    SecondsField("时长（秒）", duration, badDuration) { duration = it; saveTimes() }
                     SecondsField("提前（秒）", early, !badDuration && !valid) { early = it; saveTimes() }
                 }
-                Text(if (valid) "冷却 1～600 秒，提前 0 秒为关闭" else "冷却需为 1～600 的整数，提前量须非负且小于冷却时间",
+                Text(if (valid) "时长 1～600 秒，提前 0 秒为关闭" else "时长需为 1～600 的整数，提前量须非负且小于时长",
                     color = if (valid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

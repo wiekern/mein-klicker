@@ -15,7 +15,7 @@ import com.meinklicker.R
 import kotlin.math.max
 import kotlin.math.min
 
-/** 拖出矩形后再确认，所有触摸均由选框接住，不传给游戏。 */
+/** 拖出矩形后再确认，所有触摸均由选框接住，不传给下层应用。 */
 class PanelRegionOverlay(
     context: Context,
     private val overlays: OverlayManager,

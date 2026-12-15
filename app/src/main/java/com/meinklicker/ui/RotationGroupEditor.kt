@@ -70,7 +70,7 @@ internal fun RotationGroupEditor(
             TextButton(enabled = editable && members.isNotEmpty(), onClick = { dialog = "next" }) {
                 Text(if (next < 0) "下次执行：未选择" else "下次执行：组内第 ${next + 1} 项 · ${label(group.nextStepId)}")
             }
-            Text("把确认步骤设为“出征”。该次点击完成后才切换到下一项；游戏未实际派出时，可点“下次执行”手动校准。修改后请保存。",
+            Text("把确认步骤设为最后的确认点击。该次点击完成后才切换到下一项；目标应用未实际执行时，可点“下次执行”手动校准。修改后请保存。",
                 style = MaterialTheme.typography.bodySmall)
             draft.rotationError()?.let { Text(it, color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall) }

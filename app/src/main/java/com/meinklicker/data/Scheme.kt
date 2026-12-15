@@ -136,7 +136,7 @@ fun Scheme.rotationError(): String? {
             "循环组包含已删除或重复的步骤，请重新选择组内步骤"
         group.nextStepId !in group.stepIds -> "请指定下次执行的组内步骤"
         group.commitStepId in group.stepIds || steps.none { it.id == group.commitStepId } ->
-            "请选择组外的进度确认步骤（例如出征）"
+            "请选择组外的进度确认步骤（例如最后的确认点击）"
         steps.indexOfFirst { it.id == group.commitStepId } <= steps.indexOfLast { it.id in group.stepIds } ->
             "进度确认步骤必须位于所有组内步骤之后"
         else -> null

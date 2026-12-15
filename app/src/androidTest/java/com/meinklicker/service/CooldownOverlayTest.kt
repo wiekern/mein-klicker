@@ -48,7 +48,7 @@ class CooldownOverlayTest {
         it.root?.findAccessibilityNodeInfosByText(text).orEmpty()
     }
 
-    private fun bounds() = Rect().also(nodes("技能冷却，").single()::getBoundsInScreen)
+    private fun bounds() = Rect().also(nodes("倒计时，").single()::getBoundsInScreen)
 
     private fun tap(rect: Rect = bounds()) {
         shell("input tap ${rect.centerX()} ${rect.centerY()}")
@@ -96,7 +96,7 @@ class CooldownOverlayTest {
                     store.update { CooldownSettings(enabled = true, sound = false, vibrate = false) }
                     app.setMainUiVisible(false)
                 }
-                await("独立按钮未显示") { nodes("技能冷却，待命 60 秒").size == 1 }
+                await("独立按钮未显示") { nodes("倒计时，待命 60 秒").size == 1 }
                 block(scenario)
             }
         } finally {
@@ -114,30 +114,30 @@ class CooldownOverlayTest {
 
     @Test fun independentTimerSurvivesHidingButNotDisconnect() = withDial {
         tap()
-        await("没有开始计时") { nodes("技能冷却，剩余").size == 1 }
+        await("没有开始计时") { nodes("倒计时，剩余").size == 1 }
         assertEquals(0, hits.get())
         inst.runOnMainSync { app.setMainUiVisible(true) }
-        await("首页应隐藏按钮") { nodes("技能冷却，").isEmpty() }
+        await("首页应隐藏按钮") { nodes("倒计时，").isEmpty() }
         SystemClock.sleep(1100)
         inst.runOnMainSync { app.setMainUiVisible(false) }
         await("恢复后倒计时未继续") {
-            nodes("技能冷却，剩余").singleOrNull()?.contentDescription?.contains("60 秒") == false
+            nodes("倒计时，剩余").singleOrNull()?.contentDescription?.contains("60 秒") == false
         }
         service(false)
-        await("断连未移除窗口") { nodes("技能冷却，").isEmpty() }
+        await("断连未移除窗口") { nodes("倒计时，").isEmpty() }
         service(true)
-        await("重连应回到待命") { nodes("技能冷却，待命 60 秒").size == 1 }
-        assertEquals(1, nodes("技能冷却，").size)
+        await("重连应回到待命") { nodes("倒计时，待命 60 秒").size == 1 }
+        assertEquals(1, nodes("倒计时，").size)
         inst.runOnMainSync { store.update { it.copy(seconds = 3, advance = 1) } }
-        await("时长未刷新") { nodes("技能冷却，待命 3 秒").isNotEmpty() }
+        await("时长未刷新") { nodes("倒计时，待命 3 秒").isNotEmpty() }
         tap()
         await("预告未触发") { app.cooldownFeedback.highlight.value?.name == "EARLY" }
         await("完成未触发") { app.cooldownFeedback.highlight.value?.name == "READY" }
-        await("未自动恢复待命") { nodes("技能冷却，待命 3 秒").size == 1 }
+        await("未自动恢复待命") { nodes("倒计时，待命 3 秒").size == 1 }
         tap()
-        await("不能开始下一轮") { nodes("技能冷却，剩余").isNotEmpty() }
+        await("不能开始下一轮") { nodes("倒计时，剩余").isNotEmpty() }
         tap()
-        await("再次单击未取消") { nodes("技能冷却，待命 3 秒").size == 1 }
+        await("再次单击未取消") { nodes("倒计时，待命 3 秒").size == 1 }
         assertEquals(0, hits.get())
     }
 
@@ -156,7 +156,7 @@ class CooldownOverlayTest {
             assertTrue(ui.injectInputEvent(event, true))
             event.recycle()
         }
-        assertEquals(1, nodes("技能冷却，待命 60 秒").size)
+        assertEquals(1, nodes("倒计时，待命 60 秒").size)
         swipe(220, 180)
         await("拖动无效") { bounds().left < initial.left - 150 }
         val saved = bounds()
@@ -171,7 +171,7 @@ class CooldownOverlayTest {
         await("快捷设置未保存") { store.settings.value.locked && store.settings.value.seconds == 65 }
         swipe(220, 180)
         assertEquals(saved, bounds())
-        assertEquals(1, nodes("技能冷却，待命 65 秒").size)
+        assertEquals(1, nodes("倒计时，待命 65 秒").size)
         swipe(0, 900)
         click("锁定按钮位置")
         click("确定")
@@ -188,7 +188,7 @@ class CooldownOverlayTest {
             await("屏幕未旋转") { ScreenInfo.realSize(inst.targetContext).let { (it.width > it.height) == wide } }
             inst.waitForIdleSync()
             scenario.onActivity { app.setMainUiVisible(false) }
-            await("旋转后按钮未显示") { nodes("技能冷却，").size == 1 }
+            await("旋转后按钮未显示") { nodes("倒计时，").size == 1 }
         }
         inst.runOnMainSync {
             store.update { it.copy(portrait = CooldownPosition(230, 420), landscape = CooldownPosition(510, 350)) }
@@ -199,7 +199,7 @@ class CooldownOverlayTest {
         await("横屏位置错误") { bounds().left == 510 }
         rotate(false)
         await("竖屏位置没有恢复") { bounds().left == 230 }
-        assertEquals(1, nodes("技能冷却，剩余").size)
+        assertEquals(1, nodes("倒计时，剩余").size)
     }
 
     @Test fun avoidsStepAndHidesWhenFullyBlocked() = withDial {
@@ -208,7 +208,7 @@ class CooldownOverlayTest {
         val size = ScreenInfo.realSize(inst.targetContext)
         val x = original.centerX()
         val y = original.centerY()
-        val scheme = Scheme(id, "冷却避让", size.width, size.height, steps = listOf(Step(x, y, 0)),
+        val scheme = Scheme(id, "倒计时避让", size.width, size.height, steps = listOf(Step(x, y, 0)),
             triggers = listOf(TriggerConfig(x, y)), updatedAt = 0)
         try {
             runBlocking { withContext(Dispatchers.Main) {
@@ -217,14 +217,14 @@ class CooldownOverlayTest {
             } }
             await("首个点击未到达下层") { hits.get() == 1 }
             await("运行后没有恢复") { app.runController.state.value == RunState.Idle && bounds() == original }
-            assertEquals(1, nodes("技能冷却，待命 60 秒").size)
+            assertEquals(1, nodes("倒计时，待命 60 秒").size)
             inst.runOnMainSync { assertTrue(app.runController.arm(id)) }
             await("未避开触发窗") { !bounds().contains(x, y) }
             val panel = PanelCheck(0, 0, size.width, size.height, size.width, size.height, inst.targetContext.packageName, emptyList())
             runBlocking { withContext(Dispatchers.Main) { app.repository.save(scheme.copy(panelCheck = panel)) } }
-            await("无空位应隐藏") { nodes("技能冷却，").isEmpty() }
+            await("无空位应隐藏") { nodes("倒计时，").isEmpty() }
             inst.runOnMainSync { app.runController.disarm() }
-            await("退出待命未恢复") { nodes("技能冷却，").size == 1 && bounds() == original }
+            await("退出待命未恢复") { nodes("倒计时，").size == 1 && bounds() == original }
         } finally {
             runBlocking { withContext(Dispatchers.Main) {
                 app.runController.reset()
