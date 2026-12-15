@@ -88,6 +88,10 @@ internal class RotationPointOverlay(
         return closest
     }
 
+    fun bounds(): List<Rect> = points.values.map { point ->
+        with(point.params) { Rect(x, y, x + size, y + size) }
+    }
+
     fun hide() {
         shownScheme = null
         points.values.forEach { overlays.remove(it.marker) }

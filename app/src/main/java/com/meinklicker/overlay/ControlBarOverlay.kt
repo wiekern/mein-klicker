@@ -3,19 +3,15 @@ package com.meinklicker.overlay
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager.LayoutParams
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.graphics.Insets
-import androidx.core.view.WindowInsetsCompat
 import com.meinklicker.R
 import com.meinklicker.data.Scheme
 import com.meinklicker.data.rotationError
@@ -239,7 +235,7 @@ class ControlBarOverlay(
         val overlaps = obstacles.any { Rect.intersects(current, it) }
         val wasDocked = dockBounds != null
         if (!overlaps && !wasDocked) return true
-        val safeArea = dockSafeArea()
+        val safeArea = overlays.safeArea(if (dockBounds == null) root else dockButton)
         if (!overlaps && safeArea.contains(current)) return true
 
         val next = findEdgeDock(safeArea, current, dockSize, obstacles) ?: return false
@@ -257,24 +253,6 @@ class ControlBarOverlay(
         overlays.remove(dockButton)
         dockBounds = null
         if (wasShown) show()
-    }
-
-    private fun dockSafeArea(): Rect {
-        val screen = overlays.screen
-        val view = if (dockBounds == null) root else dockButton
-        val insets = overlays.windowInsets(view)
-        val safe = when {
-            insets == null -> Insets.NONE
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> Insets.toCompatInsets(insets.getInsetsIgnoringVisibility(
-                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
-            ))
-            else -> WindowInsetsCompat.toWindowInsetsCompat(insets, view).getInsetsIgnoringVisibility(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-            )
-        }
-        val margin = overlays.dp(4)
-        return Rect(safe.left + margin, safe.top + margin,
-            screen.width - safe.right - margin, screen.height - safe.bottom - margin)
     }
 
     private fun loopBadge(scheme: Scheme): String {

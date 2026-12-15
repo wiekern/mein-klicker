@@ -18,6 +18,8 @@ import com.meinklicker.data.PanelCheck
 import com.meinklicker.data.rotationError
 import com.meinklicker.data.detectionSteps
 import com.meinklicker.engine.GestureDispatcher
+import com.meinklicker.engine.CooldownTimer
+import com.meinklicker.overlay.CooldownOverlay
 import com.meinklicker.engine.RunState
 import com.meinklicker.engine.RunAborted
 import com.meinklicker.engine.PanelMatcher
@@ -60,6 +62,12 @@ class ClickAccessibilityService : AccessibilityService(), ControlBarOverlay.Acti
     private var scope: CoroutineScope? = null
     private lateinit var overlays: OverlayManager
     private lateinit var controlBar: ControlBarOverlay
+    private lateinit var cooldown: CooldownOverlay
+    private val cooldownTimer by lazy {
+        CooldownTimer(container.scope, SystemClock::elapsedRealtime) { container.cooldownFeedback.play(it) }
+    }
+    private var pendingCooldownLayout = false
+    private var cooldownSchemeId: String? = null
     private var editor: MarkerEditorOverlay? = null
     private lateinit var rotationPoints: RotationPointOverlay
     private var rotationSelection: Deferred<Boolean>? = null
@@ -81,7 +89,7 @@ class ClickAccessibilityService : AccessibilityService(), ControlBarOverlay.Acti
 
     private fun initializeOverlays() {
         // 部分 ROM 会对同一实例重复回调，先清掉上一次的悬浮窗和协程
-        teardown()
+        teardown(rebuilding = true)
         // 多屏设备上，标记、截图和手势必须使用同一个 display。
         val activeDisplay = if (Build.VERSION.SDK_INT >= 30) rootInActiveWindow?.window?.displayId else null
         val display = activeDisplay?.let { getSystemService(DisplayManager::class.java).getDisplay(it) }
@@ -90,6 +98,9 @@ class ClickAccessibilityService : AccessibilityService(), ControlBarOverlay.Acti
         } else this
         overlays = OverlayManager(overlayContext)
         controlBar = ControlBarOverlay(this, overlays, this)
+        cooldown = CooldownOverlay(this, overlays, container.cooldown, cooldownTimer) {
+            pendingCooldownLayout = true
+        }
         triggerZone = TriggerZoneOverlay(this, overlays, ::onTriggerTapped) {
             Log.w(TAG, "replay intercepted")
             appendLatencyLog("${System.currentTimeMillis()} INTERCEPTED by trigger zone")
@@ -100,6 +111,17 @@ class ClickAccessibilityService : AccessibilityService(), ControlBarOverlay.Acti
         tapEffect = TapEffectOverlay(this, overlays)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope = it }
         container.attachService(this)
+
+        scope.launch {
+            container.cooldown.settings.collect { settings ->
+                if (!settings.enabled) cooldownTimer.cancel()
+                refreshCooldown()
+            }
+        }
+        scope.launch {
+            combine(container.cooldown.settings, cooldownTimer.tick, container.cooldownFeedback.highlight, ::Triple)
+                .collect { (settings, tick, cue) -> cooldown.dial.render(settings, tick, cue) }
+        }
 
         scope.launch {
             combine(container.controlBarEnabled, container.mainUiVisible) { _, _ -> }
@@ -125,6 +147,7 @@ class ClickAccessibilityService : AccessibilityService(), ControlBarOverlay.Acti
                     }
                     controlBar.render(state, schemes.find { it.id == selectedId }, schemes)
                     refreshRotationPoints()
+                    refreshCooldown()
                 }
         }
         // 点击特效只在运行期间显示（全屏、不可触摸）
@@ -148,6 +171,7 @@ class ClickAccessibilityService : AccessibilityService(), ControlBarOverlay.Acti
     /** 运行中的每一次点击（含触发补发）都先检测，不让后台监测与点击并行。 */
     suspend fun tapForRun(x: Int, y: Int, durationMs: Long): Boolean {
         val state = runController.state.value as? RunState.Running ?: return false
+        awaitCooldownLayout()
         state.panelCheck?.takeIf { it.enabled }?.let { check ->
             if (!detectPanel(check)) throw RunAborted("检测区域已消失，已停止并退出待命")
         }
@@ -157,6 +181,7 @@ class ClickAccessibilityService : AccessibilityService(), ControlBarOverlay.Acti
 
     /** 分支和点击前守卫共用截图校验，只有确认画面不匹配才返回 false。 */
     suspend fun detectPanel(reference: PanelCheck): Boolean = try {
+        awaitCooldownLayout()
         check(reference.colors.size == PanelMatcher.SAMPLE_COUNT) { "参考采样无效，请重新框选检测区域" }
         PanelVisibilityGate {
             val screen = overlays.screen
@@ -209,9 +234,11 @@ class ClickAccessibilityService : AccessibilityService(), ControlBarOverlay.Acti
         super.onDestroy()
     }
 
-    private fun teardown() {
+    private fun teardown(rebuilding: Boolean = false) {
         val scope = scope ?: return
         this.scope = null
+        cooldown.hide()
+        if (!rebuilding) cooldownTimer.cancel()
         container.detachService(this)
         editor?.dismiss()
         editor = null
@@ -265,22 +292,55 @@ class ClickAccessibilityService : AccessibilityService(), ControlBarOverlay.Acti
         val scheme = schemeId?.let(repository::get)
         if (scheme != null && !placeArmBar(scheme)) runController.disarm()
         refreshRotationPoints()
+        refreshCooldown()
+    }
+
+    private fun refreshCooldown() {
+        if (scope == null) return
+        if (!container.cooldown.settings.value.enabled || container.mainUiVisible.value || editor != null) {
+            cooldown.hide()
+            return
+        }
+        val state = runController.state.value
+        val id = when (state) {
+            RunState.Idle -> null
+            is RunState.Armed -> state.schemeId
+            is RunState.Running -> state.schemeId
+        }
+        cooldownSchemeId = id
+        cooldown.layout(buildList {
+            controlBar.bounds()?.let(::add)
+            addAll(rotationPoints.bounds())
+            id?.let(repository::get)?.let { addAll(schemeObstacles(it)) }
+        })
+    }
+
+    // 运行状态可能先于浮窗订阅者切换。首个点击或截图需等输入系统应用避让布局。
+    private suspend fun awaitCooldownLayout() {
+        if (!container.cooldown.settings.value.enabled) return
+        val state = runController.state.value as? RunState.Running ?: return
+        if (cooldownSchemeId != state.schemeId) refreshCooldown()
+        while (pendingCooldownLayout) {
+            pendingCooldownLayout = false
+            overlays.awaitTouchReleased()
+        }
+    }
+
+    private fun schemeObstacles(scheme: Scheme): List<Rect> = buildList {
+        scheme.triggers.forEach { trigger ->
+            val radius = overlays.dp(trigger.radiusDp)
+            add(Rect(trigger.x - radius, trigger.y - radius, trigger.x + radius, trigger.y + radius))
+        }
+        scheme.steps.forEach { add(Rect(it.x, it.y, it.x + 1, it.y + 1)) }
+        val detections = scheme.detectionSteps()
+        val references = if (detections.isEmpty()) listOfNotNull(scheme.panelCheck?.takeIf { it.enabled })
+            else detections.mapNotNull { it.reference }
+        references.map { Rect(it.left, it.top, it.right, it.bottom) }.filterNot { it.isEmpty }.let(::addAll)
     }
 
     private fun placeArmBar(scheme: Scheme): Boolean {
         if (!controlBar.isShown) return true
-        val obstacles = buildList {
-            scheme.triggers.forEach { trigger ->
-                val radius = overlays.dp(trigger.radiusDp)
-                add(Rect(trigger.x - radius, trigger.y - radius, trigger.x + radius, trigger.y + radius))
-            }
-            scheme.steps.forEach { add(Rect(it.x, it.y, it.x + 1, it.y + 1)) }
-            val detections = scheme.detectionSteps()
-            val references = if (detections.isEmpty()) listOfNotNull(scheme.panelCheck?.takeIf { it.enabled })
-                else detections.mapNotNull { it.reference }
-            references.map { Rect(it.left, it.top, it.right, it.bottom) }.filterNot { it.isEmpty }.let(::addAll)
-        }
-        if (controlBar.avoidArmObstacles(obstacles)) return true
+        if (controlBar.avoidArmObstacles(schemeObstacles(scheme))) return true
         toast("屏幕边缘没有可用位置，请调整触发区或检测范围")
         return false
     }

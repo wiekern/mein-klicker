@@ -2,8 +2,11 @@ package com.meinklicker
 
 import android.content.Context
 import android.os.SystemClock
+import com.meinklicker.data.CooldownStore
 import com.meinklicker.data.SchemeRepository
 import com.meinklicker.engine.ClickEngine
+import com.meinklicker.engine.CooldownFeedback
+import com.meinklicker.service.AndroidCueOutput
 import com.meinklicker.engine.GestureDispatcher
 import com.meinklicker.engine.RunAborted
 import com.meinklicker.engine.RunController
@@ -23,6 +26,10 @@ class AppContainer(context: Context) {
     val scope = MainScope()
 
     val repository = SchemeRepository(File(appContext.filesDir, "schemes.json"))
+    val cooldown = CooldownStore(prefs.getString("cooldown", null)) {
+        prefs.edit().putString("cooldown", it).apply()
+    }
+    val cooldownFeedback by lazy { CooldownFeedback(scope, cooldown.settings, AndroidCueOutput(appContext)) }
 
     private val _serviceFlow = MutableStateFlow<ClickAccessibilityService?>(null)
     /** 当前在线的无障碍服务实例，null 表示服务未连接。 */

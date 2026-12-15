@@ -87,6 +87,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { StatusCard() }
+            item { CooldownCard(container) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("方案", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

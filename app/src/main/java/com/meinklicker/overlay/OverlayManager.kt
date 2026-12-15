@@ -2,6 +2,9 @@ package com.meinklicker.overlay
 
 import android.content.Context
 import android.graphics.PixelFormat
+import android.graphics.Rect
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import android.os.Build
 import android.util.Size
 import android.view.Choreographer
@@ -35,6 +38,23 @@ class OverlayManager(private val context: Context) {
     internal fun windowInsets(view: View): WindowInsets? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) wm.maximumWindowMetrics.windowInsets
         else view.rootWindowInsets
+
+    internal fun safeArea(view: View): Rect {
+        val size = screen
+        val insets = windowInsets(view)
+        val safe = when {
+            insets == null -> Insets.NONE
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> Insets.toCompatInsets(insets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
+            ))
+            else -> WindowInsetsCompat.toWindowInsetsCompat(insets, view).getInsetsIgnoringVisibility(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+            )
+        }
+        val margin = dp(4)
+        return Rect(safe.left + margin, safe.top + margin,
+            size.width - safe.right - margin, size.height - safe.bottom - margin)
+    }
 
     fun newParams(
         x: Int = 0,
