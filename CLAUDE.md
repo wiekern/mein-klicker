@@ -10,7 +10,7 @@ Maintainers may keep private notes in `CLAUDE.local.md` (gitignored); read it if
 
 ## Spec-driven development
 
-Follow [AGENTS.md](AGENTS.md) and the [OpenSpec workflow](openspec/README.md) for new behavior changes. Refer to the historical private specs when they provide context.
+Follow [AGENTS.md](AGENTS.md) and the OpenSpec workflow for new behavior changes. OpenSpec documents live in the maintainers' private specs repo; locally `openspec/` is a gitignored link into it. Never commit spec content to this repo. Refer to the historical private specs when they provide context.
 
 ## Build
 

@@ -33,6 +33,7 @@ Thumbs.db
 .omc/
 .claude/settings.local.json
 
-# Private specs (separate private repo checked out here) and local agent notes
+# Private specs (separate private repo checked out here, OpenSpec documents included) and local agent notes
 /specs/
+/openspec
 CLAUDE.local.md
